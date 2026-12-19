@@ -156,10 +156,11 @@ final class FileController extends Controller
         }
 
         $file = $result['file'];
+        $safeName = str_replace(['"', "\r", "\n"], '', $file->original_name);
 
         return response($result['plaintext'], 200, [
             'Content-Type' => $file->mime_type,
-            'Content-Disposition' => 'attachment; filename="'.$file->original_name.'"',
+            'Content-Disposition' => 'attachment; filename="'.$safeName.'"',
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
         ]);
@@ -232,13 +233,29 @@ final class FileController extends Controller
         }
 
         $file = $result['file'];
+        $safeName = str_replace(['"', "\r", "\n"], '', $file->original_name);
 
         return response($result['plaintext'], 200, [
             'Content-Type' => $file->mime_type,
-            'Content-Disposition' => 'attachment; filename="'.$file->original_name.'"',
+            'Content-Disposition' => 'attachment; filename="'.$safeName.'"',
             'X-Content-Type-Options' => 'nosniff',
             'Cache-Control' => 'private, no-store',
         ]);
+    }
+
+    public function revokeShare(Request $request, int $fileId, int $shareId): JsonResponse
+    {
+        $tenantId = (int) $this->tenantContext->id();
+        /** @var User $user */
+        $user = $request->user();
+
+        try {
+            $share = $this->lifecycle->revokeShare($tenantId, $user->id, $fileId, $shareId);
+        } catch (FileAccessDeniedException $e) {
+            return ApiResponse::error('FILE_ACCESS_DENIED', $e->getMessage(), 403);
+        }
+
+        return ApiResponse::success($share);
     }
 
     public function destroy(Request $request, int $fileId): JsonResponse

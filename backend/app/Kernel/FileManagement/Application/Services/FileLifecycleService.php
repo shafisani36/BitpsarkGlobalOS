@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace App\Kernel\FileManagement\Application\Services;
 
 use App\Kernel\Audit\AuditLogger;
+use App\Kernel\FileManagement\Domain\Contracts\FileObjectStorageContract;
 use App\Kernel\FileManagement\Domain\Enums\FileAction;
 use App\Kernel\FileManagement\Domain\Enums\FileStatus;
 use App\Kernel\FileManagement\Domain\Enums\ScanStatus;
 use App\Kernel\FileManagement\Domain\Exceptions\FileAccessDeniedException;
 use App\Kernel\FileManagement\Domain\Exceptions\FileSecurityException;
+use App\Kernel\FileManagement\Domain\ValueObjects\StorageObjectReference;
 use App\Kernel\FileManagement\Infrastructure\Persistence\Models\FileDeletionRequest;
 use App\Kernel\FileManagement\Infrastructure\Persistence\Models\FileResourceAssociation;
 use App\Kernel\FileManagement\Infrastructure\Persistence\Models\FileShare;
 use App\Kernel\FileManagement\Infrastructure\Persistence\Models\FileVersion;
 use App\Kernel\FileManagement\Infrastructure\Persistence\Models\ManagedFile;
+use App\Kernel\Identity\Infrastructure\Models\Organization;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -23,6 +26,7 @@ final class FileLifecycleService
     public function __construct(
         private readonly FileAccessPolicy $policy,
         private readonly FileDownloadService $downloader,
+        private readonly FileObjectStorageContract $storage,
         private readonly AuditLogger $auditLogger,
     ) {}
 
@@ -109,6 +113,11 @@ final class FileLifecycleService
                 throw new FileAccessDeniedException('Share link is invalid, expired, or exhausted.');
             }
 
+            $org = Organization::query()->find($share->tenant_id);
+            if (! $org instanceof Organization || ! $org->status->isOperational()) {
+                throw new FileAccessDeniedException('Owning organization is not operational.');
+            }
+
             $file = ManagedFile::query()
                 ->where('tenant_id', $share->tenant_id)
                 ->where('id', $share->file_id)
@@ -189,6 +198,68 @@ final class FileLifecycleService
             ], $ipAddress);
 
             return $request;
+        });
+    }
+
+    public function revokeShare(int $tenantId, int $userId, int $fileId, int $shareId): FileShare
+    {
+        $this->policy->authorize($userId, $tenantId, $fileId, FileAction::Share);
+
+        $share = FileShare::query()
+            ->where('tenant_id', $tenantId)
+            ->where('file_id', $fileId)
+            ->where('id', $shareId)
+            ->firstOrFail();
+
+        if ($share->revoked_at === null) {
+            $share->update(['revoked_at' => now()]);
+        }
+
+        $this->policy->logAccess($tenantId, $fileId, null, $userId, FileAction::Share, 'allowed', [
+            'share_id' => $share->id,
+            'revoked' => true,
+        ]);
+
+        return $share;
+    }
+
+    public function purgeDeletedFile(int $tenantId, int $userId, int $fileId): void
+    {
+        $file = ManagedFile::withTrashed()
+            ->where('tenant_id', $tenantId)
+            ->where('id', $fileId)
+            ->firstOrFail();
+
+        if ($file->legal_hold) {
+            throw new FileSecurityException('File is under legal hold and cannot be purged.');
+        }
+
+        $versions = FileVersion::query()
+            ->where('tenant_id', $tenantId)
+            ->where('file_id', $file->id)
+            ->get();
+
+        foreach ($versions as $version) {
+            $this->storage->deleteObject(new StorageObjectReference(
+                driver: $version->storage_driver,
+                bucket: $version->storage_bucket,
+                objectKey: $version->object_key,
+            ));
+        }
+
+        DB::transaction(function () use ($tenantId, $userId, $file): void {
+            $file->update(['status' => FileStatus::Deleted]);
+
+            FileDeletionRequest::query()
+                ->where('tenant_id', $tenantId)
+                ->where('file_id', $file->id)
+                ->where('status', 'pending')
+                ->update([
+                    'status' => 'completed',
+                    'completed_at' => now(),
+                ]);
+
+            $this->policy->logAccess($tenantId, $file->id, null, $userId, FileAction::Purge, 'allowed');
         });
     }
 }

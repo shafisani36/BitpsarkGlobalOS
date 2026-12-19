@@ -16,6 +16,7 @@ use App\Kernel\FileManagement\Infrastructure\Persistence\Models\FileScanResult;
 use App\Kernel\FileManagement\Infrastructure\Persistence\Models\FileVersion;
 use App\Kernel\FileManagement\Infrastructure\Persistence\Models\ManagedFile;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 final class ScanUploadedFileJob extends TenantAwareJob
 {
@@ -33,24 +34,6 @@ final class ScanUploadedFileJob extends TenantAwareJob
             return;
         }
 
-        $version = FileVersion::query()
-            ->where('tenant_id', $tenantId)
-            ->where('id', $this->fileVersionId)
-            ->first();
-
-        if (! $version instanceof FileVersion) {
-            return;
-        }
-
-        $file = ManagedFile::query()
-            ->where('tenant_id', $tenantId)
-            ->where('id', $version->file_id)
-            ->first();
-
-        if (! $file instanceof ManagedFile) {
-            return;
-        }
-
         /** @var FileObjectStorageContract $storage */
         $storage = app(FileObjectStorageContract::class);
         /** @var FileEncryptionService $encryption */
@@ -58,31 +41,51 @@ final class ScanUploadedFileJob extends TenantAwareJob
         /** @var FileScannerContract $scanner */
         $scanner = app(FileScannerContract::class);
 
-        $quarantineRef = new StorageObjectReference(
-            driver: $version->storage_driver,
-            bucket: $version->storage_bucket,
-            objectKey: $version->object_key,
-        );
+        DB::transaction(function () use ($tenantId, $storage, $encryption, $scanner): void {
+            $version = FileVersion::query()
+                ->where('tenant_id', $tenantId)
+                ->where('id', $this->fileVersionId)
+                ->lockForUpdate()
+                ->first();
 
-        $ciphertext = $storage->getCiphertext($quarantineRef);
-        $context = new EncryptionContext(
-            tenantId: $version->tenant_id,
-            fileId: $version->file_id,
-            versionNumber: $version->version_number,
-            kmsKeyId: $version->kms_key_id,
-        );
+            if (! $version instanceof FileVersion || $version->scan_status !== ScanStatus::Pending) {
+                return;
+            }
 
-        $plaintext = $encryption->decrypt(
-            $ciphertext,
-            $version->encrypted_dek,
-            $version->encryption_iv,
-            $version->encryption_tag,
-            $context,
-        );
+            $file = ManagedFile::query()
+                ->where('tenant_id', $tenantId)
+                ->where('id', $version->file_id)
+                ->lockForUpdate()
+                ->first();
 
-        $scanResult = $scanner->scan($plaintext, $file->mime_type, $file->original_name);
+            if (! $file instanceof ManagedFile) {
+                return;
+            }
 
-        DB::transaction(function () use ($file, $version, $scanResult, $storage, $quarantineRef): void {
+            $quarantineRef = new StorageObjectReference(
+                driver: $version->storage_driver,
+                bucket: $version->storage_bucket,
+                objectKey: $version->object_key,
+            );
+
+            $ciphertext = $storage->getCiphertext($quarantineRef);
+            $context = new EncryptionContext(
+                tenantId: $version->tenant_id,
+                fileId: $version->file_id,
+                versionNumber: $version->version_number,
+                kmsKeyId: $version->kms_key_id,
+            );
+
+            $plaintext = $encryption->decrypt(
+                $ciphertext,
+                $version->encrypted_dek,
+                $version->encryption_iv,
+                $version->encryption_tag,
+                $context,
+            );
+
+            $scanResult = $scanner->scan($plaintext, $file->mime_type, $file->original_name);
+
             FileScanResult::query()->create([
                 'tenant_id' => $version->tenant_id,
                 'file_version_id' => $version->id,
@@ -129,5 +132,36 @@ final class ScanUploadedFileJob extends TenantAwareJob
                 'checksum_sha256' => $version->checksum_sha256,
             ]);
         });
+    }
+
+    public function failed(Throwable $exception): void
+    {
+        if ($this->tenantId === null) {
+            return;
+        }
+
+        $version = FileVersion::query()
+            ->where('tenant_id', $this->tenantId)
+            ->where('id', $this->fileVersionId)
+            ->first();
+
+        if (! $version instanceof FileVersion || $version->scan_status !== ScanStatus::Pending) {
+            return;
+        }
+
+        $version->update([
+            'scan_status' => ScanStatus::Failed,
+            'is_quarantined' => true,
+        ]);
+
+        FileScanResult::query()->create([
+            'tenant_id' => $version->tenant_id,
+            'file_version_id' => $version->id,
+            'scanner' => (string) config('file_storage.scanner.driver', 'basic_signature'),
+            'status' => ScanStatus::Failed->value,
+            'threat_name' => 'SCANNER_ERROR_FAIL_CLOSED',
+            'details' => ['error' => substr($exception->getMessage(), 0, 500)],
+            'scanned_at' => now(),
+        ]);
     }
 }

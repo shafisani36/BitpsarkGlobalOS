@@ -19,8 +19,10 @@ use App\Kernel\FileManagement\Domain\ValueObjects\StorageObjectReference;
 use App\Kernel\FileManagement\Infrastructure\Persistence\Models\FileUploadSession;
 use App\Kernel\FileManagement\Infrastructure\Persistence\Models\FileVersion;
 use App\Kernel\FileManagement\Infrastructure\Persistence\Models\ManagedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Throwable;
 
 final class FileUploadService
 {
@@ -48,15 +50,15 @@ final class FileUploadService
         $extension = strtolower((string) pathinfo($sanitizedName, PATHINFO_EXTENSION));
         $sizeBytes = strlen($plaintextBytes);
 
-        $this->validateUploadConstraints($tenantId, $sanitizedName, $extension, $declaredMimeType, $plaintextBytes, $sizeBytes);
-
         $uuid = (string) Str::uuid();
         $quarantinePrefix = trim((string) config('file_storage.quarantine_prefix', 'quarantine-files'), '/');
         $quarantineKey = sprintf('%s/%d/%s/v1.enc', $quarantinePrefix, $tenantId, $uuid);
         $bucket = (string) config('filesystems.disks.'.config('file_storage.disk', 'local').'.bucket', 'local-private');
         $driver = (string) config('file_storage.driver', 'local');
+        $storageRef = new StorageObjectReference($driver, $bucket, $quarantineKey);
 
-        $version = DB::transaction(function () use (
+        /** @var FileVersion $version */
+        $version = Cache::lock("file_quota:{$tenantId}", 10)->block(5, function () use (
             $tenantId,
             $userId,
             $uuid,
@@ -69,68 +71,91 @@ final class FileUploadService
             $bucket,
             $driver,
             $plaintextBytes,
+            $storageRef,
         ): FileVersion {
-            $session = FileUploadSession::query()->create([
-                'session_uuid' => (string) Str::uuid(),
-                'tenant_id' => $tenantId,
-                'user_id' => $userId,
-                'original_name' => $sanitizedName,
-                'mime_type' => $declaredMimeType,
-                'expected_size_bytes' => $sizeBytes,
-                'classification' => $classification->value,
-                'status' => 'uploading',
-                'expires_at' => now()->addMinutes((int) config('file_storage.upload.session_ttl_minutes', 15)),
-            ]);
+            $this->validateUploadConstraints($tenantId, $sanitizedName, $extension, $declaredMimeType, $plaintextBytes, $sizeBytes);
 
-            $file = ManagedFile::query()->create([
-                'uuid' => $uuid,
-                'tenant_id' => $tenantId,
-                'uploaded_by_user_id' => $userId,
-                'original_name' => $sanitizedName,
-                'mime_type' => $declaredMimeType,
-                'extension' => $extension,
-                'size_bytes' => $sizeBytes,
-                'classification' => $classification,
-                'status' => FileStatus::Quarantined,
-            ]);
+            try {
+                return DB::transaction(function () use (
+                    $tenantId,
+                    $userId,
+                    $uuid,
+                    $sanitizedName,
+                    $declaredMimeType,
+                    $extension,
+                    $sizeBytes,
+                    $classification,
+                    $quarantineKey,
+                    $bucket,
+                    $driver,
+                    $plaintextBytes,
+                    $storageRef,
+                ): FileVersion {
+                    $session = FileUploadSession::query()->create([
+                        'session_uuid' => (string) Str::uuid(),
+                        'tenant_id' => $tenantId,
+                        'user_id' => $userId,
+                        'original_name' => $sanitizedName,
+                        'mime_type' => $declaredMimeType,
+                        'expected_size_bytes' => $sizeBytes,
+                        'classification' => $classification->value,
+                        'status' => 'uploading',
+                        'expires_at' => now()->addMinutes((int) config('file_storage.upload.session_ttl_minutes', 15)),
+                    ]);
 
-            $context = new EncryptionContext(
-                tenantId: $tenantId,
-                fileId: $file->id,
-                versionNumber: 1,
-                kmsKeyId: $this->kms->defaultKeyId(),
-            );
+                    $file = ManagedFile::query()->create([
+                        'uuid' => $uuid,
+                        'tenant_id' => $tenantId,
+                        'uploaded_by_user_id' => $userId,
+                        'original_name' => $sanitizedName,
+                        'mime_type' => $declaredMimeType,
+                        'extension' => $extension,
+                        'size_bytes' => $sizeBytes,
+                        'classification' => $classification,
+                        'status' => FileStatus::Quarantined,
+                    ]);
 
-            $encrypted = $this->encryption->encrypt($plaintextBytes, $context);
-            $storageRef = new StorageObjectReference($driver, $bucket, $quarantineKey);
-            $this->storage->putCiphertext($storageRef, $encrypted['ciphertext']);
+                    $context = new EncryptionContext(
+                        tenantId: $tenantId,
+                        fileId: $file->id,
+                        versionNumber: 1,
+                        kmsKeyId: $this->kms->defaultKeyId(),
+                    );
 
-            $version = FileVersion::query()->create([
-                'tenant_id' => $tenantId,
-                'file_id' => $file->id,
-                'version_number' => 1,
-                'storage_driver' => $driver,
-                'storage_bucket' => $bucket,
-                'object_key' => $quarantineKey,
-                'plaintext_size_bytes' => $sizeBytes,
-                'ciphertext_size_bytes' => strlen($encrypted['ciphertext']),
-                'checksum_sha256' => $encrypted['checksum_sha256'],
-                'encrypted_dek' => $encrypted['encrypted_dek'],
-                'encryption_iv' => $encrypted['iv'],
-                'encryption_tag' => $encrypted['tag'],
-                'encryption_algorithm' => $encrypted['algorithm'],
-                'kms_key_id' => $encrypted['kms_key_id'],
-                'scan_status' => ScanStatus::Pending,
-                'is_quarantined' => true,
-                'created_by_user_id' => $userId,
-            ]);
+                    $encrypted = $this->encryption->encrypt($plaintextBytes, $context);
+                    $this->storage->putCiphertext($storageRef, $encrypted['ciphertext']);
 
-            $session->update([
-                'status' => 'completed',
-                'file_id' => $file->id,
-            ]);
+                    $version = FileVersion::query()->create([
+                        'tenant_id' => $tenantId,
+                        'file_id' => $file->id,
+                        'version_number' => 1,
+                        'storage_driver' => $driver,
+                        'storage_bucket' => $bucket,
+                        'object_key' => $quarantineKey,
+                        'plaintext_size_bytes' => $sizeBytes,
+                        'ciphertext_size_bytes' => strlen($encrypted['ciphertext']),
+                        'checksum_sha256' => $encrypted['checksum_sha256'],
+                        'encrypted_dek' => $encrypted['encrypted_dek'],
+                        'encryption_iv' => $encrypted['iv'],
+                        'encryption_tag' => $encrypted['tag'],
+                        'encryption_algorithm' => $encrypted['algorithm'],
+                        'kms_key_id' => $encrypted['kms_key_id'],
+                        'scan_status' => ScanStatus::Pending,
+                        'is_quarantined' => true,
+                        'created_by_user_id' => $userId,
+                    ]);
 
-            return $version;
+                    $session->update([
+                        'status' => 'completed',
+                        'file_id' => $file->id,
+                    ]);
+
+                    return $version;
+                });
+            } catch (Throwable $e) {
+                $this->storage->deleteObject($storageRef);
+                throw $e;
+            }
         });
 
         ScanUploadedFileJob::dispatchSync($tenantId, $version->id);
@@ -211,8 +236,8 @@ final class FileUploadService
 
         $finfo = new \finfo(FILEINFO_MIME_TYPE);
         $detectedMime = $finfo->buffer($plaintextBytes);
-        if ($detectedMime === 'text/x-php' || $detectedMime === 'application/x-executable' || $detectedMime === 'application/x-dosexec') {
-            throw new FileSecurityException("Executable or script content [{$detectedMime}] detected for [{$sanitizedName}].");
+        if (! is_string($detectedMime) || ! $this->isMimeCompatible($declaredMimeType, $detectedMime)) {
+            throw new FileSecurityException("Content MIME [{$detectedMime}] does not match declared [{$declaredMimeType}] for [{$sanitizedName}].");
         }
 
         $quota = $this->entitlements->getLimit($tenantId, 'limit.storage_bytes');
@@ -228,5 +253,20 @@ final class FileUploadService
         if (($currentUsed + $sizeBytes) > $quota) {
             throw new FileSecurityException('Organization storage quota exceeded.');
         }
+    }
+
+    private function isMimeCompatible(string $declared, string $detected): bool
+    {
+        if ($declared === $detected) {
+            return true;
+        }
+
+        return match ($declared) {
+            'text/csv' => in_array($detected, ['text/plain', 'text/csv', 'application/csv'], true),
+            'application/json' => in_array($detected, ['text/plain', 'application/json'], true),
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => in_array($detected, [$declared, 'application/zip'], true),
+            default => false,
+        };
     }
 }

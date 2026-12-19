@@ -24,6 +24,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/{fileId}/download', [FileController::class, 'download'])->whereNumber('fileId');
             Route::post('/{fileId}/associations', [FileController::class, 'associate'])->whereNumber('fileId');
             Route::post('/{fileId}/shares', [FileController::class, 'share'])->whereNumber('fileId');
+            Route::delete('/{fileId}/shares/{shareId}', [FileController::class, 'revokeShare'])->whereNumber(['fileId', 'shareId']);
             Route::delete('/{fileId}', [FileController::class, 'destroy'])->whereNumber('fileId');
         });
     });

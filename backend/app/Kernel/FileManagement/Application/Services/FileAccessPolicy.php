@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Kernel\FileManagement\Application\Services;
 
 use App\Kernel\Authorization\Application\Services\RbacService;
+use App\Kernel\Authorization\Domain\Enums\DataScope;
 use App\Kernel\FileManagement\Domain\Contracts\FileAccessContract;
 use App\Kernel\FileManagement\Domain\Enums\FileAction;
 use App\Kernel\FileManagement\Domain\Exceptions\FileAccessDeniedException;
@@ -42,9 +43,13 @@ final class FileAccessPolicy implements FileAccessContract
         }
 
         $permission = $this->permissionForAction($action);
-        if (! $this->rbac->allows($userId, $tenantId, $permission)) {
-            $this->logAccess($tenantId, $fileId, $file->current_version_id, $userId, $action, 'denied', ['reason' => 'missing_permission', 'permission' => $permission]);
-            throw new FileAccessDeniedException("Missing permission [{$permission}].");
+        $requiredScope = $file->uploaded_by_user_id === $userId
+            ? DataScope::Own
+            : DataScope::Organization;
+
+        if (! $this->rbac->allows($userId, $tenantId, $permission, $requiredScope)) {
+            $this->logAccess($tenantId, $fileId, $file->current_version_id, $userId, $action, 'denied', ['reason' => 'missing_permission_or_scope', 'permission' => $permission, 'required_scope' => $requiredScope->value]);
+            throw new FileAccessDeniedException("Missing permission [{$permission}] for required scope [{$requiredScope->value}].");
         }
 
         if ($action === FileAction::Share && ! $file->classification->allowsExternalShare()) {
