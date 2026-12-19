@@ -37,8 +37,17 @@
 | `module_operation_steps` | Persistent step progress | ModuleRegistry | `id` | `operation_id -> module_operations.id` | Via op | `(operation_id, step_code)` |
 | `module_health_checks` | Capability health diagnostics | ModuleRegistry | `id` | `organization_id` | Yes | None |
 
-## Planned Tables for Milestones 4–9
-- **Milestone 4 (Workflows):** `workflow_definitions`, `workflow_instances`, `workflow_steps`, `workflow_approvals`
+## Milestone 4 Tables (Outbox Extension & Durable Workflows)
+
+| Table | Responsibility | Owning Context | PK | FKs | Tenant Owned | Unique Constraints |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `outbox_messages` | Transactional integration events | Communication | `id` | None | `tenant_id` | `event_id` |
+| `workflow_definitions` | Versioned workflow templates | Workflow | `id` | None | Global | `(key, version)` |
+| `workflow_instances` | Per-tenant durable workflow runs | Workflow | `id` | `organization_id`, `workflow_definition_id` | Yes | None |
+| `workflow_steps` | Step execution & compensation state | Workflow | `id` | `workflow_instance_id` | Via instance | `(workflow_instance_id, step_order)` |
+| `workflow_approvals` | Human approval checkpoints | Workflow | `id` | `organization_id`, `workflow_instance_id`, `workflow_step_id` | Yes | None |
+
+## Planned Tables for Milestones 5–9
 - **Milestone 5 (Files):** `files`, `file_resource_associations`, `file_access_logs`
 - **Milestone 6 (Notifications):** `notifications`, `notification_preferences`, `notification_deliveries`
 - **Milestones 8–9 (AI):** `ai_providers`, `ai_conversations`, `ai_messages`, `ai_tool_executions`, `ai_approvals`, `ai_usage_records`, `ai_memory_records`
