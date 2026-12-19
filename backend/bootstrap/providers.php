@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Kernel\Authorization\Providers\AuthorizationServiceProvider;
 use App\Kernel\Communication\Providers\CommunicationServiceProvider;
+use App\Kernel\FileManagement\Infrastructure\Providers\FileManagementServiceProvider;
 use App\Kernel\Identity\Providers\IdentityServiceProvider;
 use App\Kernel\ModuleRegistry\Providers\ModuleRegistryServiceProvider;
 use App\Kernel\Subscription\Providers\SubscriptionServiceProvider;
@@ -21,6 +22,7 @@ return [
     WorkflowServiceProvider::class,
     ModuleRegistryServiceProvider::class,
     CommunicationServiceProvider::class,
+    FileManagementServiceProvider::class,
     CRMServiceProvider::class,
     HRServiceProvider::class,
     FinanceServiceProvider::class,
