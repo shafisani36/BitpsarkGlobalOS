@@ -6,6 +6,7 @@ use App\Kernel\Authorization\Providers\AuthorizationServiceProvider;
 use App\Kernel\Communication\Providers\CommunicationServiceProvider;
 use App\Kernel\Identity\Providers\IdentityServiceProvider;
 use App\Kernel\ModuleRegistry\Providers\ModuleRegistryServiceProvider;
+use App\Kernel\Subscription\Providers\SubscriptionServiceProvider;
 use App\Modules\CRM\Providers\CRMServiceProvider;
 use App\Modules\Finance\Providers\FinanceServiceProvider;
 use App\Modules\HR\Providers\HRServiceProvider;
@@ -15,6 +16,7 @@ return [
     AppServiceProvider::class,
     IdentityServiceProvider::class,
     AuthorizationServiceProvider::class,
+    SubscriptionServiceProvider::class,
     ModuleRegistryServiceProvider::class,
     CommunicationServiceProvider::class,
     CRMServiceProvider::class,
