@@ -144,22 +144,13 @@ services:
       - bitspark
 
   minio:
-    image: quay.io/minio/minio:RELEASE.2024-11-07T00-52-20Z
+    image: chrislusf/seaweedfs:3.79
     container_name: bitspark-minio
-    command: server /data --console-address ":9001"
-    environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-bitspark_minio}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-change_me_minio_local}
+    command: server -s3 -s3.port=9000 -dir=/data
     ports:
       - "9000:9000"
-      - "9001:9001"
     volumes:
       - minio_data:/data
-    healthcheck:
-      test: ["CMD", "mc", "ready", "local"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
     networks:
       - bitspark
 
