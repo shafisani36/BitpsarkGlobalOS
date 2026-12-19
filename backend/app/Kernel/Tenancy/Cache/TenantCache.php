@@ -21,7 +21,7 @@ final class TenantCache
     {
         $tenantId = $this->tenantContext->id();
         if ($tenantId === null) {
-            throw new \RuntimeException('TenantCache requires an active TenantContext.');
+            throw new RuntimeException('TenantCache requires an active TenantContext.');
         }
 
         return "tenant:{$tenantId}:{$suffix}";
