@@ -6,6 +6,7 @@ namespace App\Kernel\Communication\Outbox;
 
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 
 final class DispatchOutboxCommand extends Command
 {
@@ -15,20 +16,27 @@ final class DispatchOutboxCommand extends Command
 
     public function handle(): int
     {
-        $messages = OutboxMessage::query()
-            ->where('status', 'pending')
-            ->where('available_at', '<=', now())
-            ->orderBy('id')
-            ->limit((int) $this->option('limit'))
-            ->get();
+        $limit = (int) $this->option('limit');
 
-        foreach ($messages as $message) {
+        $claimed = DB::transaction(function () use ($limit) {
+            $messages = OutboxMessage::query()
+                ->where('status', 'pending')
+                ->where('available_at', '<=', now())
+                ->orderBy('id')
+                ->limit($limit)
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($messages as $message) {
+                $message->update(['status' => 'dispatched']);
+            }
+
+            return $messages;
+        });
+
+        foreach ($claimed as $message) {
             try {
                 Bus::dispatch(new PublishOutboxMessageJob($message->id, $message->tenant_id));
-                $message->update([
-                    'status' => 'dispatched',
-                    'published_at' => now(),
-                ]);
             } catch (\Throwable $e) {
                 $attempts = $message->attempts + 1;
                 $message->update([

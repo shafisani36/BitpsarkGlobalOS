@@ -17,6 +17,8 @@ Route::prefix('api/v1')->group(function () {
 
         Route::post('/auth/mfa/enroll', [MfaController::class, 'enroll']);
         Route::post('/auth/mfa/verify', [MfaController::class, 'verify']);
+        Route::post('/auth/mfa/recovery', [MfaController::class, 'verifyRecoveryCode']);
+        Route::post('/auth/mfa/recovery/regenerate', [MfaController::class, 'regenerateRecoveryCodes']);
         Route::post('/auth/mfa/disable', [MfaController::class, 'disable']);
 
         Route::get('/organizations', [OrganizationController::class, 'index']);

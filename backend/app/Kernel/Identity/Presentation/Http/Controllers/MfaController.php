@@ -11,6 +11,7 @@ use App\Kernel\Identity\Application\Services\TotpService;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class MfaController extends Controller
@@ -31,6 +32,7 @@ class MfaController extends Controller
             'mfa_secret' => $secret,
             'mfa_recovery_codes' => array_map(static fn (string $c) => Hash::make($c), $recoveryCodes),
             'mfa_enabled' => false,
+            'mfa_last_used_timestep' => null,
         ])->save();
 
         $this->audit->record('auth.mfa_enrollment_initiated', $user->id, 'user', (string) $user->id, [], $request->ip());
@@ -47,25 +49,98 @@ class MfaController extends Controller
             'code' => ['required', 'string'],
         ]);
 
-        /** @var User $user */
-        $user = $request->user();
-        if (! is_string($user->mfa_secret) || $user->mfa_secret === '') {
+        /** @var User $authUser */
+        $authUser = $request->user();
+
+        $result = DB::transaction(function () use ($authUser, $validated): string {
+            /** @var User $user */
+            $user = User::query()->whereKey($authUser->id)->lockForUpdate()->firstOrFail();
+
+            if (! is_string($user->mfa_secret) || $user->mfa_secret === '') {
+                return 'not_enrolled';
+            }
+
+            $matchedStep = $this->totp->verifyCode($user->mfa_secret, $validated['code'], $user->mfa_last_used_timestep);
+            if ($matchedStep === null) {
+                return 'invalid';
+            }
+
+            $user->forceFill([
+                'mfa_enabled' => true,
+                'mfa_last_used_timestep' => $matchedStep,
+            ])->save();
+
+            return 'ok';
+        });
+
+        if ($result === 'not_enrolled') {
             return ApiResponse::error('MFA_NOT_ENROLLED', 'MFA enrollment has not been initiated.', 400);
         }
 
-        $matchedStep = $this->totp->verifyCode($user->mfa_secret, $validated['code'], $user->mfa_last_used_timestep);
-        if ($matchedStep === null) {
+        if ($result === 'invalid') {
             return ApiResponse::error('INVALID_MFA_CODE', 'The provided MFA code is invalid or already used.', 422);
         }
 
-        $user->forceFill([
-            'mfa_enabled' => true,
-            'mfa_last_used_timestep' => $matchedStep,
-        ])->save();
-
-        $this->audit->record('auth.mfa_verified', $user->id, 'user', (string) $user->id, [], $request->ip());
+        $this->audit->record('auth.mfa_verified', $authUser->id, 'user', (string) $authUser->id, [], $request->ip());
 
         return ApiResponse::success(['mfa_enabled' => true]);
+    }
+
+    public function verifyRecoveryCode(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'recovery_code' => ['required', 'string'],
+        ]);
+
+        /** @var User $authUser */
+        $authUser = $request->user();
+
+        $consumed = DB::transaction(function () use ($authUser, $validated): bool {
+            /** @var User $user */
+            $user = User::query()->whereKey($authUser->id)->lockForUpdate()->firstOrFail();
+            $hashes = is_array($user->mfa_recovery_codes) ? $user->mfa_recovery_codes : [];
+
+            foreach ($hashes as $index => $hash) {
+                if (is_string($hash) && Hash::check($validated['recovery_code'], $hash)) {
+                    unset($hashes[$index]);
+                    $user->forceFill(['mfa_recovery_codes' => array_values($hashes)])->save();
+
+                    return true;
+                }
+            }
+
+            return false;
+        });
+
+        if (! $consumed) {
+            return ApiResponse::error('INVALID_RECOVERY_CODE', 'The provided recovery code is invalid or already used.', 422);
+        }
+
+        $this->audit->record('auth.mfa_recovery_used', $authUser->id, 'user', (string) $authUser->id, [], $request->ip());
+
+        return ApiResponse::success(['verified' => true]);
+    }
+
+    public function regenerateRecoveryCodes(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'password' => ['required', 'string'],
+        ]);
+
+        /** @var User $user */
+        $user = $request->user();
+        if (! Hash::check($validated['password'], $user->password)) {
+            return ApiResponse::error('INVALID_PASSWORD', 'Current password is required to regenerate recovery codes.', 403);
+        }
+
+        $recoveryCodes = $this->totp->generateRecoveryCodes();
+        $user->forceFill([
+            'mfa_recovery_codes' => array_map(static fn (string $c) => Hash::make($c), $recoveryCodes),
+        ])->save();
+
+        $this->audit->record('auth.mfa_recovery_regenerated', $user->id, 'user', (string) $user->id, [], $request->ip());
+
+        return ApiResponse::success(['recovery_codes' => $recoveryCodes]);
     }
 
     public function disable(Request $request): JsonResponse

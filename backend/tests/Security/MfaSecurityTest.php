@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace Tests\Security;
 
 use App\Kernel\Identity\Application\Services\TotpService;
-use PHPUnit\Framework\TestCase;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Tests\TestCase;
 
 class MfaSecurityTest extends TestCase
 {
-    public function test_totp_verifies_valid_code_and_rejects_replay(): void
+    use RefreshDatabase;
+
+    public function test_totp_verifies_valid_code_and_rejects_replay_and_expired(): void
     {
         $totp = new TotpService();
         $secret = $totp->generateSecret();
@@ -20,17 +25,42 @@ class MfaSecurityTest extends TestCase
         $matchedStep = $totp->verifyCode($secret, $code, null, $timestamp);
         $this->assertSame($step, $matchedStep);
 
-        // Replay in the same or earlier timestep must be rejected
-        $replay = $totp->verifyCode($secret, $code, $matchedStep, $timestamp);
-        $this->assertNull($replay);
+        // Simultaneous reuse in the same timestep must be rejected
+        $this->assertNull($totp->verifyCode($secret, $code, $matchedStep, $timestamp));
+
+        // Expired code (2 minutes older) must be rejected
+        $expiredCode = $totp->codeForStep($secret, $step - 4);
+        $this->assertNull($totp->verifyCode($secret, $expiredCode, null, $timestamp));
     }
 
-    public function test_totp_rejects_invalid_code(): void
+    public function test_mfa_enrollment_recovery_code_one_time_use_and_disable_requires_password(): void
     {
-        $totp = new TotpService();
-        $secret = $totp->generateSecret();
+        $user = User::create([
+            'name' => 'MFA User',
+            'email' => 'mfa@example.com',
+            'password' => Hash::make('correct-password-123'),
+        ]);
 
-        $this->assertNull($totp->verifyCode($secret, '000000', null, 1700000000));
-        $this->assertNull($totp->verifyCode($secret, 'invalid', null, 1700000000));
+        $enroll = $this->actingAs($user)->postJson('/api/v1/auth/mfa/enroll');
+        $enroll->assertStatus(200);
+        $recoveryCodes = $enroll->json('data.recovery_codes');
+        $this->assertCount(8, $recoveryCodes);
+
+        // Enrollment alone must not enable MFA before verification
+        $this->assertFalse((bool) $user->fresh()?->mfa_enabled);
+
+        // Recovery code works once, then is rejected on reuse
+        $this->actingAs($user)->postJson('/api/v1/auth/mfa/recovery', [
+            'recovery_code' => $recoveryCodes[0],
+        ])->assertStatus(200);
+
+        $this->actingAs($user)->postJson('/api/v1/auth/mfa/recovery', [
+            'recovery_code' => $recoveryCodes[0],
+        ])->assertStatus(422);
+
+        // Disablement without valid password must fail with 403
+        $this->actingAs($user)->postJson('/api/v1/auth/mfa/disable', [
+            'password' => 'wrong-password',
+        ])->assertStatus(403);
     }
 }
