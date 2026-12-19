@@ -25,10 +25,11 @@ export class ApiClient {
 
     const response = await fetch(`${this.baseUrl}${path}`, {
       ...init,
+      credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
-        ...(tenantId ? { 'X-Tenant-ID': tenantId } : {}),
+        ...(tenantId ? { 'X-Organization-Id': tenantId } : {}),
         ...headers,
       },
     });

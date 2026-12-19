@@ -11,6 +11,8 @@ use App\Kernel\Identity\Application\Services\TotpService;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
@@ -84,6 +86,56 @@ class MfaController extends Controller
         $this->audit->record('auth.mfa_verified', $authUser->id, 'user', (string) $authUser->id, [], $request->ip());
 
         return ApiResponse::success(['mfa_enabled' => true]);
+    }
+
+    public function challenge(Request $request): JsonResponse
+    {
+        $validated = $request->validate([
+            'challenge_token' => ['required', 'string'],
+            'code' => ['required', 'string'],
+        ]);
+
+        $rawUserId = Cache::pull("mfa_challenge:{$validated['challenge_token']}");
+        if (! is_int($rawUserId) && ! is_string($rawUserId) || ! is_numeric($rawUserId)) {
+            return ApiResponse::error('INVALID_CHALLENGE', 'MFA challenge token is invalid or expired.', 401);
+        }
+        $userId = (int) $rawUserId;
+
+        $verified = DB::transaction(function () use ($userId, $validated): bool {
+            /** @var User $user */
+            $user = User::query()->whereKey($userId)->lockForUpdate()->firstOrFail();
+            if (! is_string($user->mfa_secret) || $user->mfa_secret === '') {
+                return false;
+            }
+
+            $matchedStep = $this->totp->verifyCode($user->mfa_secret, $validated['code'], $user->mfa_last_used_timestep);
+            if ($matchedStep === null) {
+                return false;
+            }
+
+            $user->forceFill(['mfa_last_used_timestep' => $matchedStep])->save();
+
+            return true;
+        });
+
+        if (! $verified) {
+            return ApiResponse::error('INVALID_MFA_CODE', 'The provided MFA code is invalid or already used.', 422);
+        }
+
+        $user = User::query()->findOrFail($userId);
+        Auth::guard('web')->login($user);
+
+        if ($request->hasSession()) {
+            $request->session()->regenerate();
+        }
+
+        $this->audit->record('auth.mfa_challenge_succeeded', $user->id, 'user', (string) $user->id, [], $request->ip());
+
+        return ApiResponse::success([
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+        ]);
     }
 
     public function verifyRecoveryCode(Request $request): JsonResponse

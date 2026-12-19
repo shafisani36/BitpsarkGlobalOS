@@ -63,4 +63,41 @@ class MfaSecurityTest extends TestCase
             'password' => 'wrong-password',
         ])->assertStatus(403);
     }
+
+    public function test_login_with_mfa_enabled_issues_challenge_without_granting_session(): void
+    {
+        $totp = new TotpService;
+        $secret = $totp->generateSecret();
+
+        $user = User::create([
+            'name' => 'MFA Login User',
+            'email' => 'mfalogin@example.com',
+            'password' => Hash::make('correct-password-123'),
+            'is_platform_admin' => false,
+            'mfa_enabled' => true,
+        ]);
+        $user->forceFill(['mfa_secret' => $secret])->save();
+
+        $login = $this->postJson('/api/v1/auth/login', [
+            'email' => 'mfalogin@example.com',
+            'password' => 'correct-password-123',
+        ]);
+
+        $login->assertStatus(202)
+            ->assertJsonPath('data.mfa_required', true);
+
+        $challengeToken = $login->json('data.challenge_token');
+        $this->assertIsString($challengeToken);
+
+        // User must NOT be authenticated before completing MFA challenge
+        $this->getJson('/api/v1/auth/me')->assertStatus(401);
+
+        $code = $totp->codeForStep($secret, $totp->currentTimeStep());
+        $this->postJson('/api/v1/auth/mfa/challenge', [
+            'challenge_token' => $challengeToken,
+            'code' => $code,
+        ])->assertStatus(200);
+
+        $this->getJson('/api/v1/auth/me')->assertStatus(200);
+    }
 }

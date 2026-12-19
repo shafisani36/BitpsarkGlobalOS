@@ -11,7 +11,10 @@ use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 
 class AuthController extends Controller
 {
@@ -34,7 +37,7 @@ class AuthController extends Controller
             return ApiResponse::error('ACCOUNT_LOCKED', 'Account is temporarily locked due to failed login attempts.', 423);
         }
 
-        if (! Auth::attempt($credentials)) {
+        if ($user === null || ! Hash::check($credentials['password'], $user->password)) {
             if ($user !== null) {
                 $attempts = $user->failed_login_attempts + 1;
                 $user->forceFill([
@@ -50,25 +53,37 @@ class AuthController extends Controller
             return ApiResponse::error('INVALID_CREDENTIALS', 'The provided credentials are incorrect.', 401);
         }
 
-        $authenticated = $request->user();
-        if ($authenticated instanceof User) {
-            $authenticated->forceFill([
-                'failed_login_attempts' => 0,
-                'locked_until' => null,
-            ])->save();
+        $user->forceFill([
+            'failed_login_attempts' => 0,
+            'locked_until' => null,
+        ])->save();
+
+        // Enforce MFA before establishing an authenticated session
+        if ((bool) $user->mfa_enabled) {
+            $challengeToken = Str::random(64);
+            Cache::put("mfa_challenge:{$challengeToken}", $user->id, 300);
+
+            $this->audit->record('auth.mfa_challenge_issued', $user->id, 'user', (string) $user->id, [], $request->ip());
+
+            return ApiResponse::success([
+                'mfa_required' => true,
+                'challenge_token' => $challengeToken,
+            ], 202);
         }
+
+        Auth::guard('web')->login($user);
 
         if ($request->hasSession()) {
             $request->session()->regenerate();
         }
 
-        $this->audit->record('auth.login_succeeded', $authenticated?->id, 'user', $authenticated ? (string) $authenticated->id : null, [], $request->ip());
+        $this->audit->record('auth.login_succeeded', $user->id, 'user', (string) $user->id, [], $request->ip());
 
         return ApiResponse::success([
-            'id' => $authenticated?->id,
-            'name' => $authenticated?->name,
-            'email' => $authenticated?->email,
-            'mfa_required' => $authenticated !== null && (bool) $authenticated->mfa_enabled,
+            'id' => $user->id,
+            'name' => $user->name,
+            'email' => $user->email,
+            'mfa_required' => false,
         ]);
     }
 

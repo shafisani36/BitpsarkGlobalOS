@@ -94,5 +94,11 @@ class RbacSecurityTest extends TestCase
             ->withHeaders(['X-Organization-Id' => (string) $org->id])
             ->postJson('/api/v1/rbac/roles', ['name' => 'SuperRole'])
             ->assertStatus(403);
+
+        // Unprivileged member cannot create projects without projects.create permission
+        $this->actingAs($member)
+            ->withHeaders(['X-Organization-Id' => (string) $org->id])
+            ->postJson('/api/v1/projects', ['name' => 'Unauthorized Project'])
+            ->assertStatus(403);
     }
 }
