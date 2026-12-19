@@ -1,0 +1,11 @@
+{
+  "module": "crm",
+  "capabilities": [
+    "crm.customers.read",
+    "crm.customers.write",
+    "crm.leads.manage",
+    "crm.opportunities.manage",
+    "crm.pipeline.view",
+    "crm.ai.assist"
+  ]
+}

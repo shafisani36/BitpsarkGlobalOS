@@ -1,0 +1,9 @@
+{
+  "name": "finance",
+  "displayName": "Finance Module",
+  "version": "1.0.0",
+  "description": "Invoicing, ledger, and financial operations module.",
+  "provider": "App\\Modules\\Finance\\Providers\\FinanceServiceProvider",
+  "dependencies": ["core"],
+  "enabled": true
+}

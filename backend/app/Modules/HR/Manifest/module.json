@@ -1,0 +1,9 @@
+{
+  "name": "hr",
+  "displayName": "HR Module",
+  "version": "1.0.0",
+  "description": "Human Resources and employee management module.",
+  "provider": "App\\Modules\\HR\\Providers\\HRServiceProvider",
+  "dependencies": ["core"],
+  "enabled": true
+}

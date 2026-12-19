@@ -1,0 +1,9 @@
+{
+  "name": "crm",
+  "displayName": "CRM Module",
+  "version": "1.0.0",
+  "description": "Customer, Lead, Opportunity, and Sales Pipeline management module.",
+  "provider": "App\\Modules\\CRM\\Providers\\CRMServiceProvider",
+  "dependencies": ["core"],
+  "enabled": true
+}

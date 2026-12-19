@@ -1,0 +1,99 @@
+openapi: 3.1.0
+info:
+  title: BitSpark AI Platform API
+  version: 1.0.0
+  description: Versioned REST API (v1) for BitSpark AI Platform.
+servers:
+  - url: http://localhost:8000/api/v1
+    description: Local Docker development
+paths:
+  /health/live:
+    get:
+      summary: Liveness probe
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessEnvelope"
+  /health/ready:
+    get:
+      summary: Readiness probe
+      responses:
+        "200":
+          description: Critical dependencies are healthy
+        "503":
+          description: One or more critical dependencies are down
+  /auth/login:
+    post:
+      summary: Stateful SPA login
+      responses:
+        "200":
+          description: Authenticated user session established
+        "422":
+          description: Validation error
+  /auth/me:
+    get:
+      summary: Current authenticated user
+      responses:
+        "200":
+          description: Authenticated user profile
+        "401":
+          description: Unauthenticated
+  /organizations:
+    get:
+      summary: List organizations for authenticated user
+      responses:
+        "200":
+          description: Organization list
+    post:
+      summary: Create organization
+      responses:
+        "201":
+          description: Organization created
+  /modules:
+    get:
+      summary: List registered platform modules
+      responses:
+        "200":
+          description: Module list
+components:
+  schemas:
+    Meta:
+      type: object
+      required: [request_id]
+      properties:
+        request_id:
+          type: string
+          format: uuid
+    SuccessEnvelope:
+      type: object
+      required: [success, data, meta]
+      properties:
+        success:
+          type: boolean
+          const: true
+        data:
+          type: object
+        meta:
+          $ref: "#/components/schemas/Meta"
+    ErrorEnvelope:
+      type: object
+      required: [success, error, meta]
+      properties:
+        success:
+          type: boolean
+          const: false
+        error:
+          type: object
+          required: [code, message, details]
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+            details:
+              type: object
+        meta:
+          $ref: "#/components/schemas/Meta"

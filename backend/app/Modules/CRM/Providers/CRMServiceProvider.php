@@ -1,0 +1,26 @@
+<?php
+
+namespace App\Modules\CRM\Providers;
+
+use App\Modules\CRM\Domain\Customer\Events\CustomerCreated;
+use App\Modules\CRM\Infrastructure\Events\LogCustomerCreatedListener;
+use App\Modules\CRM\Infrastructure\Persistence\Repositories\EloquentCustomerRepository;
+use App\Modules\CRM\Interfaces\Contracts\CustomerRepositoryInterface;
+use Illuminate\Support\Facades\Event;
+use Illuminate\Support\ServiceProvider;
+
+final class CRMServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->bind(CustomerRepositoryInterface::class, EloquentCustomerRepository::class);
+    }
+
+    public function boot(): void
+    {
+        $this->loadMigrationsFrom(__DIR__.'/../Database/Migrations');
+        $this->loadRoutesFrom(__DIR__.'/../Presentation/Http/Routes/api.php');
+
+        Event::listen(CustomerCreated::class, LogCustomerCreatedListener::class);
+    }
+}
