@@ -22,11 +22,13 @@ class Organization extends Model
         'owner_user_id',
     ];
 
+    /** @return BelongsTo<User, $this> */
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_user_id');
     }
 
+    /** @return HasMany<OrganizationMembership, $this> */
     public function memberships(): HasMany
     {
         return $this->hasMany(OrganizationMembership::class);

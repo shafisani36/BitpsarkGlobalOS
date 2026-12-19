@@ -11,6 +11,7 @@ services:
       - ./backend/.env
     environment:
       DB_HOST: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
       REDIS_HOST: redis
       MAIL_HOST: mailpit
       AWS_ENDPOINT: http://minio:9000
@@ -48,6 +49,7 @@ services:
       - ./backend/.env
     environment:
       DB_HOST: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
       REDIS_HOST: redis
     depends_on:
       postgres:
@@ -71,6 +73,7 @@ services:
       - ./backend/.env
     environment:
       DB_HOST: postgres
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-change_me_local_only}
       REDIS_HOST: redis
     depends_on:
       postgres:

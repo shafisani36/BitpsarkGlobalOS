@@ -5,7 +5,8 @@ declare(strict_types=1);
 namespace App\Kernel\Tenancy\Cache;
 
 use App\Kernel\Tenancy\TenantContext;
-use Illuminate\Contracts\Cache\Repository as CacheRepository;
+use Illuminate\Cache\Repository as CacheRepository;
+use Illuminate\Contracts\Cache\Lock;
 
 final class TenantCache
 {
@@ -39,7 +40,7 @@ final class TenantCache
         return $this->cache->forget($this->key($suffix));
     }
 
-    public function lock(string $suffix, int $seconds = 10): \Illuminate\Contracts\Cache\Lock
+    public function lock(string $suffix, int $seconds = 10): Lock
     {
         return $this->cache->lock($this->key("lock:{$suffix}"), $seconds);
     }

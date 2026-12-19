@@ -98,10 +98,10 @@ class MfaController extends Controller
         $consumed = DB::transaction(function () use ($authUser, $validated): bool {
             /** @var User $user */
             $user = User::query()->whereKey($authUser->id)->lockForUpdate()->firstOrFail();
-            $hashes = is_array($user->mfa_recovery_codes) ? $user->mfa_recovery_codes : [];
+            $hashes = $user->mfa_recovery_codes ?? [];
 
             foreach ($hashes as $index => $hash) {
-                if (is_string($hash) && Hash::check($validated['recovery_code'], $hash)) {
+                if (Hash::check($validated['recovery_code'], $hash)) {
                     unset($hashes[$index]);
                     $user->forceFill(['mfa_recovery_codes' => array_values($hashes)])->save();
 

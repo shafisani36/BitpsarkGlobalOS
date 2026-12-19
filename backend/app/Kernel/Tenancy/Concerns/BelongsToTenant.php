@@ -25,6 +25,10 @@ trait BelongsToTenant
         });
     }
 
+    /**
+     * @param  Builder<static>  $query
+     * @return Builder<static>
+     */
     public function scopeForTenant(Builder $query, ?int $tenantId = null): Builder
     {
         $resolvedId = $tenantId ?? app(TenantContext::class)->id();
@@ -35,6 +39,7 @@ trait BelongsToTenant
         return $query->where($this->getTable().'.tenant_id', $resolvedId);
     }
 
+    /** @return BelongsTo<Organization, $this> */
     public function tenant(): BelongsTo
     {
         return $this->belongsTo(Organization::class, 'tenant_id');

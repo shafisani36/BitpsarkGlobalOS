@@ -30,7 +30,7 @@ final class IdempotencyMiddleware
             return $next($request);
         }
 
-        $userId = $request->user()?->id ?? 'guest';
+        $userId = $request->user() !== null ? $request->user()->id : 'guest';
         $tenantId = $this->tenantContext->id() ?? 'global';
         $payloadHash = hash('sha256', (string) $request->getContent());
         $cacheKey = 'idempotency:'.sha1("{$tenantId}:{$userId}:{$request->path()}:{$key}");

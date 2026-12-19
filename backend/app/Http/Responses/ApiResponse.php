@@ -10,6 +10,9 @@ use Illuminate\Http\JsonResponse;
 
 final class ApiResponse
 {
+    /**
+     * @param  array<string, mixed>  $meta
+     */
     public static function success(mixed $data = null, int $status = 200, array $meta = []): JsonResponse
     {
         return response()->json([
@@ -21,6 +24,9 @@ final class ApiResponse
         ], $status);
     }
 
+    /**
+     * @param  LengthAwarePaginator<int, mixed>  $paginator
+     */
     public static function paginated(LengthAwarePaginator $paginator, mixed $items = null): JsonResponse
     {
         return self::success($items ?? $paginator->items(), 200, [
@@ -33,6 +39,9 @@ final class ApiResponse
         ]);
     }
 
+    /**
+     * @param  array<string, mixed>  $details
+     */
     public static function error(string $code, string $message, int $status = 400, array $details = []): JsonResponse
     {
         return response()->json([

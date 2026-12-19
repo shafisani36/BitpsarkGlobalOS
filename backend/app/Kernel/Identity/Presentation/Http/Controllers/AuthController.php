@@ -68,7 +68,7 @@ class AuthController extends Controller
             'id' => $authenticated?->id,
             'name' => $authenticated?->name,
             'email' => $authenticated?->email,
-            'mfa_required' => (bool) ($authenticated?->mfa_enabled ?? false),
+            'mfa_required' => $authenticated !== null && (bool) $authenticated->mfa_enabled,
         ]);
     }
 
@@ -80,7 +80,7 @@ class AuthController extends Controller
             'id' => $user?->id,
             'name' => $user?->name,
             'email' => $user?->email,
-            'is_platform_admin' => (bool) ($user?->is_platform_admin ?? false),
+            'is_platform_admin' => $user !== null && (bool) $user->is_platform_admin,
         ]);
     }
 
