@@ -38,6 +38,14 @@ final class ResolveTenantMiddleware
             return ApiResponse::error('TENANT_ACCESS_DENIED', 'You do not have active membership in this organization.', 403);
         }
 
+        if (! $membership->organization->status->isOperational()) {
+            return ApiResponse::error('ORGANIZATION_RESTRICTED', 'Organization is currently suspended or unavailable.', 403);
+        }
+
+        if (! $membership->organization->status->allowsWrites() && ! $request->isMethodSafe()) {
+            return ApiResponse::error('ORGANIZATION_READ_ONLY', 'Organization is in read-only mode.', 403);
+        }
+
         $this->tenantContext->set($membership->organization);
 
         try {

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Kernel\Authorization\Providers\AuthorizationServiceProvider;
 use App\Kernel\Communication\Providers\CommunicationServiceProvider;
 use App\Kernel\Identity\Providers\IdentityServiceProvider;
 use App\Kernel\ModuleRegistry\Providers\ModuleRegistryServiceProvider;
@@ -13,6 +14,7 @@ use App\Providers\AppServiceProvider;
 return [
     AppServiceProvider::class,
     IdentityServiceProvider::class,
+    AuthorizationServiceProvider::class,
     ModuleRegistryServiceProvider::class,
     CommunicationServiceProvider::class,
     CRMServiceProvider::class,

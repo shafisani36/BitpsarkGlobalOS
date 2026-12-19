@@ -23,5 +23,9 @@ Route::prefix('api/v1')->group(function () {
 
         Route::get('/organizations', [OrganizationController::class, 'index']);
         Route::post('/organizations', [OrganizationController::class, 'store']);
+        Route::post('/organizations/switch', [OrganizationController::class, 'switchOrganization']);
+        Route::post('/organizations/invitations/accept', [OrganizationController::class, 'acceptInvitation']);
+        Route::patch('/organizations/{organizationId}/status', [OrganizationController::class, 'updateStatus']);
+        Route::post('/organizations/{organizationId}/invitations', [OrganizationController::class, 'invite']);
     });
 });
