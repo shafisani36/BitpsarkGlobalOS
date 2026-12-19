@@ -11,7 +11,7 @@ final class IdentityServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        $this->app->scoped(TenantContext::class, static fn () => new TenantContext());
+        $this->app->scoped(TenantContext::class, static fn () => new TenantContext);
     }
 
     public function boot(): void

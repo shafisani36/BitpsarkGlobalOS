@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Modules\CRM\Tests\Unit;
 
 use App\Modules\CRM\Domain\Customer\Entities\Customer;

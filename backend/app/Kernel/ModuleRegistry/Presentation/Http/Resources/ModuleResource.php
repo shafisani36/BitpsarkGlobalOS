@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Kernel\ModuleRegistry\Presentation\Http\Resources;
 
 use App\Kernel\ModuleRegistry\Application\DTOs\ModuleDTO;

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Kernel\ModuleRegistry\Presentation\Http\Middleware\EnsureModuleEnabled;
 use App\Kernel\Tenancy\Http\Middleware\ResolveTenantMiddleware;
 use App\Modules\CRM\Presentation\Http\Controllers\CustomerController;

@@ -21,7 +21,7 @@ class OutboxReliabilityTest extends TestCase
 
     public function test_outbox_message_rolls_back_with_failed_transaction(): void
     {
-        $recorder = new OutboxRecorder();
+        $recorder = new OutboxRecorder;
         $event = $this->makeEvent();
 
         try {
@@ -38,7 +38,7 @@ class OutboxReliabilityTest extends TestCase
 
     public function test_failed_job_marks_outbox_failed_and_replay_resets_to_pending(): void
     {
-        $recorder = new OutboxRecorder();
+        $recorder = new OutboxRecorder;
         $message = $recorder->record($this->makeEvent());
 
         $job = new PublishOutboxMessageJob($message->id, $message->tenant_id);
@@ -88,7 +88,7 @@ class OutboxReliabilityTest extends TestCase
 
             public function occurredAt(): DateTimeImmutable
             {
-                return new DateTimeImmutable();
+                return new DateTimeImmutable;
             }
 
             public function payload(): array

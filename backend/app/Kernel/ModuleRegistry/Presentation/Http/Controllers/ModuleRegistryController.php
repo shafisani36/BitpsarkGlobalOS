@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Kernel\ModuleRegistry\Presentation\Http\Controllers;
 
 use App\Http\Controllers\Controller;

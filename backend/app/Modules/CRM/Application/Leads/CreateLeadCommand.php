@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Modules\CRM\Application\Leads;
 
 use App\Modules\CRM\Domain\Lead\Lead;

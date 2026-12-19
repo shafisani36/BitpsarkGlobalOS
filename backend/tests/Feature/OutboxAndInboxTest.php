@@ -15,7 +15,7 @@ class OutboxAndInboxTest extends TestCase
 
     public function test_inbox_guard_deduplicates_identical_event_ids(): void
     {
-        $guard = new InboxGuard();
+        $guard = new InboxGuard;
         $eventId = (string) Str::uuid();
         $count = 0;
 

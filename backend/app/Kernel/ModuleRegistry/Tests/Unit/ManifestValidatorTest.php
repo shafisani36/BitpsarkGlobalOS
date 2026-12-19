@@ -12,7 +12,7 @@ class ManifestValidatorTest extends TestCase
 {
     public function test_detects_circular_dependencies(): void
     {
-        $validator = new ManifestValidator();
+        $validator = new ManifestValidator;
 
         $this->expectException(InvalidArgumentException::class);
         $validator->assertNoCircularDependencies([

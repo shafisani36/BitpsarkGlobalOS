@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Kernel\ModuleRegistry\Application\Services;
 
 use App\Kernel\ModuleRegistry\Application\Commands\RegisterModuleCommand;

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Kernel\ModuleRegistry\Providers;
 
 use App\Kernel\ModuleRegistry\Infrastructure\Providers\InfrastructureServiceProvider;

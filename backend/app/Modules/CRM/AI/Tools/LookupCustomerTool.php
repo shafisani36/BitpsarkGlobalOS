@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Modules\CRM\AI\Tools;
 
 use App\Modules\CRM\Application\Services\CustomerService;

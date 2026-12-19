@@ -17,7 +17,7 @@ class IdempotencySecurityTest extends TestCase
     public function test_replays_identical_request_and_rejects_payload_mismatch(): void
     {
         Cache::flush();
-        $middleware = new IdempotencyMiddleware(new TenantContext());
+        $middleware = new IdempotencyMiddleware(new TenantContext);
 
         $req1 = Request::create('/api/v1/projects', 'POST', [], [], [], [], json_encode(['name' => 'Alpha']) ?: '');
         $req1->headers->set(IdempotencyMiddleware::HEADER, 'key-123');
@@ -52,7 +52,7 @@ class IdempotencySecurityTest extends TestCase
     public function test_idempotency_is_isolated_by_tenant_and_user(): void
     {
         Cache::flush();
-        $context = new TenantContext();
+        $context = new TenantContext;
         $middleware = new IdempotencyMiddleware($context);
 
         $orgA = new Organization(['name' => 'Org A']);

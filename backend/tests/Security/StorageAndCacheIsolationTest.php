@@ -16,7 +16,7 @@ class StorageAndCacheIsolationTest extends TestCase
 {
     public function test_tenant_cache_and_locks_are_isolated_per_tenant(): void
     {
-        $context = new TenantContext();
+        $context = new TenantContext;
         $cache = new TenantCache(Cache::store('array'), $context);
 
         $orgA = new Organization(['name' => 'Org A']);
@@ -35,7 +35,7 @@ class StorageAndCacheIsolationTest extends TestCase
 
     public function test_tenant_storage_blocks_traversal_null_bytes_and_absolute_paths(): void
     {
-        $context = new TenantContext();
+        $context = new TenantContext;
         $org = new Organization(['name' => 'Org A']);
         $org->id = 101;
         $context->set($org);

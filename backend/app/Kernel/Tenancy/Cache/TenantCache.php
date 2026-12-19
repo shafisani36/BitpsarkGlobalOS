@@ -7,6 +7,8 @@ namespace App\Kernel\Tenancy\Cache;
 use App\Kernel\Tenancy\TenantContext;
 use Illuminate\Cache\Repository as CacheRepository;
 use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockProvider;
+use RuntimeException;
 
 final class TenantCache
 {
@@ -42,6 +44,11 @@ final class TenantCache
 
     public function lock(string $suffix, int $seconds = 10): Lock
     {
-        return $this->cache->lock($this->key("lock:{$suffix}"), $seconds);
+        $store = $this->cache->getStore();
+        if (! $store instanceof LockProvider) {
+            throw new RuntimeException('Configured cache store does not support distributed locks.');
+        }
+
+        return $store->lock($this->key("lock:{$suffix}"), $seconds);
     }
 }

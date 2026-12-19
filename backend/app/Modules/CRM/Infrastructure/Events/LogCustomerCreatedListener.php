@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Modules\CRM\Infrastructure\Events;
 
 use App\Modules\CRM\Domain\Customer\Events\CustomerCreated;

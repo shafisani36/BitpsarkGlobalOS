@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Modules\CRM\AI\Capabilities;
 
 use App\Modules\CRM\Interfaces\Capabilities\CrmCapabilityInterface;

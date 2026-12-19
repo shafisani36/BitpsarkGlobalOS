@@ -5,7 +5,7 @@ declare(strict_types=1);
 use App\Shared\Support\RequestContext;
 
 test('request context generates and clears request id', function () {
-    $ctx = new RequestContext();
+    $ctx = new RequestContext;
     $id = $ctx->requestId();
 
     expect($id)->not->toBeEmpty();

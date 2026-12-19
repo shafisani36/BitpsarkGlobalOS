@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 use App\Kernel\Authorization\Http\Middleware\EnsurePlatformAdmin;
 use App\Kernel\ModuleRegistry\Presentation\Http\Controllers\ModuleRegistryController;
 use Illuminate\Support\Facades\Route;

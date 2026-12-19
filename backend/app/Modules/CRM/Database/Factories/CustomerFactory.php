@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Modules\CRM\Database\Factories;
 
 use App\Modules\CRM\Infrastructure\Persistence\Models\CustomerModel;

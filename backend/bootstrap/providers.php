@@ -1,11 +1,21 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Kernel\Communication\Providers\CommunicationServiceProvider;
+use App\Kernel\Identity\Providers\IdentityServiceProvider;
+use App\Kernel\ModuleRegistry\Providers\ModuleRegistryServiceProvider;
+use App\Modules\CRM\Providers\CRMServiceProvider;
+use App\Modules\Finance\Providers\FinanceServiceProvider;
+use App\Modules\HR\Providers\HRServiceProvider;
+use App\Providers\AppServiceProvider;
+
 return [
-    App\Providers\AppServiceProvider::class,
-    App\Kernel\Identity\Providers\IdentityServiceProvider::class,
-    App\Kernel\ModuleRegistry\Providers\ModuleRegistryServiceProvider::class,
-    App\Kernel\Communication\Providers\CommunicationServiceProvider::class,
-    App\Modules\CRM\Providers\CRMServiceProvider::class,
-    App\Modules\HR\Providers\HRServiceProvider::class,
-    App\Modules\Finance\Providers\FinanceServiceProvider::class,
+    AppServiceProvider::class,
+    IdentityServiceProvider::class,
+    ModuleRegistryServiceProvider::class,
+    CommunicationServiceProvider::class,
+    CRMServiceProvider::class,
+    HRServiceProvider::class,
+    FinanceServiceProvider::class,
 ];

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Modules\CRM\Application\Customers\Handlers;
 
 use App\Modules\CRM\Application\Customers\Commands\CreateCustomerCommand;

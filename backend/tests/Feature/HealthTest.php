@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Tests\Feature;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -11,13 +13,11 @@ class HealthTest extends TestCase
 
     public function test_health_endpoint_returns_ok(): void
     {
-        $response = $this->getJson('/api/v1/health');
+        $response = $this->getJson('/api/v1/health/live');
 
         $response->assertStatus(200)
-            ->assertJson([
-                'status' => 'ok',
-                'service' => 'bitspark-backend',
-                'database' => 'connected',
-            ]);
+            ->assertJsonPath('success', true)
+            ->assertJsonPath('data.status', 'ok')
+            ->assertJsonPath('data.service', 'bitspark-backend');
     }
 }

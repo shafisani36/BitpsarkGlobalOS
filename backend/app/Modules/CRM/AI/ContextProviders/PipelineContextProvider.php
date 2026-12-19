@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Modules\CRM\AI\ContextProviders;
 
 use App\Modules\CRM\Domain\Pipeline\PipelineStage;

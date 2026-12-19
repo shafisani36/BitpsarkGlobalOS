@@ -16,7 +16,7 @@ class MfaSecurityTest extends TestCase
 
     public function test_totp_verifies_valid_code_and_rejects_replay_and_expired(): void
     {
-        $totp = new TotpService();
+        $totp = new TotpService;
         $secret = $totp->generateSecret();
         $timestamp = 1700000000;
         $step = $totp->currentTimeStep($timestamp);
