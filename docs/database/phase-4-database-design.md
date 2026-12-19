@@ -26,8 +26,18 @@
 | `usage_events` | Idempotent usage event log | Subscription | `id` | `organization_id` | Yes | `(organization_id, idempotency_key)` |
 | `billing_events` | Deduplicated provider webhooks | Subscription | `id` | `organization_id` (nullable) | Optional | `(provider, external_event_id)` |
 
-## Planned Tables for Milestones 3–9
-- **Milestone 3 (Modules):** `organization_modules` (extended with version & health), `module_configurations`
+## Milestone 3 Tables (Module Versions, Dependencies, Operations & Health)
+
+| Table | Responsibility | Owning Context | PK | FKs | Tenant Owned | Unique Constraints |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `module_versions` | Published module releases & manifests | ModuleRegistry | `id` | `module_id -> modules.id` | Global | `(module_id, version)` |
+| `module_dependencies` | Required/optional module constraints | ModuleRegistry | `id` | `module_version_id` | Global | `(module_version_id, dependency_code)` |
+| `organization_modules` | Per-org install/enable/health state | ModuleRegistry | `id` | `organization_id`, `module_version_id` | Yes | `(organization_id, module_name)` |
+| `module_operations` | Durable lifecycle operations | ModuleRegistry | `id` | `organization_id`, `actor_user_id` | Yes | `(organization_id, idempotency_key)` |
+| `module_operation_steps` | Persistent step progress | ModuleRegistry | `id` | `operation_id -> module_operations.id` | Via op | `(operation_id, step_code)` |
+| `module_health_checks` | Capability health diagnostics | ModuleRegistry | `id` | `organization_id` | Yes | None |
+
+## Planned Tables for Milestones 4–9
 - **Milestone 4 (Workflows):** `workflow_definitions`, `workflow_instances`, `workflow_steps`, `workflow_approvals`
 - **Milestone 5 (Files):** `files`, `file_resource_associations`, `file_access_logs`
 - **Milestone 6 (Notifications):** `notifications`, `notification_preferences`, `notification_deliveries`
